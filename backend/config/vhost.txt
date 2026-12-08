@@ -33,6 +33,22 @@ upstream portal_backend {
   keepalive 16;
 }
 
+# Bare domain: redirect everything to www
+server {
+  listen 80;
+  listen [::]:80;
+  listen 443 quic;
+  listen 443 ssl;
+  listen [::]:443 quic;
+  listen [::]:443 ssl;
+  http2 on;
+  http3 off;
+  {{ssl_certificate_key}}
+  {{ssl_certificate}}
+  server_name goldengateclassic.org;
+  return 301 https://www.goldengateclassic.org$request_uri;
+}
+
 server {
   # ============================================================================
   # SSL and Server Configuration
@@ -55,15 +71,14 @@ server {
   {{nginx_access_log}}
   {{nginx_error_log}}
 
-  # Force HTTPS
-  if ($scheme != "https") {
-    rewrite ^ https://$host$request_uri permanent;
+  location ^~ /.well-known/acme-challenge/ {
+    root /home/goldengateclassic/htdocs/www.goldengateclassic.org;
+    default_type "text/plain";
+    allow all;
   }
 
-  # Allow Let's Encrypt validation
-  location ~ /.well-known {
-    auth_basic off;
-    allow all;
+  if ($scheme != "https") {
+    return 301 https://$host$request_uri;
   }
 
   {{settings}}
