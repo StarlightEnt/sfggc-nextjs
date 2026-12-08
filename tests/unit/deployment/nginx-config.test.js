@@ -61,6 +61,36 @@ describe('Nginx Configuration (Unified Server Mode)', () => {
     );
   });
 
+  // Top-level server blocks: each starts at "server {" in column 0 and ends at "}" in column 0
+  const serverBlocks = () =>
+    readFile('backend/config/vhost.txt').match(/^server\s*\{.*?^\}/gms) || [];
+  const redirectToWww = /return\s+301\s+https:\/\/www\.goldengateclassic\.org\$request_uri;/;
+
+  test('Given vhost.txt, when a visitor uses the bare domain, then they are redirected to www', () => {
+    const bare = serverBlocks().find(b => /server_name\s+goldengateclassic\.org;/.test(b));
+
+    assert.ok(bare, 'a server block for the bare domain should exist');
+    assert.match(bare, redirectToWww);
+    assert.match(bare, /listen\s+80;/);
+    assert.match(bare, /listen\s+443\s+ssl;/);
+    assert.ok(bare.includes('{{ssl_certificate}}'), 'bare domain block should serve the certificate');
+  });
+
+  test('Given vhost.txt, when checking the www server block, then it does not redirect to itself', () => {
+    const www = serverBlocks().find(b => /server_name\s+www\.goldengateclassic\.org/.test(b));
+
+    assert.ok(www, 'the www server block should exist');
+    assert.doesNotMatch(www, redirectToWww);
+  });
+
+  test('Given vhost.txt, when checking redirects, then none use the decoded $uri (header injection)', () => {
+    const unsafe = readFile('backend/config/vhost.txt')
+      .split('\n')
+      .filter(l => /^\s*(return|rewrite)\b/.test(l) && /\$(uri|document_uri)\b/.test(l));
+
+    assert.deepEqual(unsafe, [], 'redirects should use $request_uri, which stays encoded');
+  });
+
   test('Given vhost.txt, when checking upstream, then portal_backend uses keepalive', () => {
     const content = readFile('backend/config/vhost.txt');
 
