@@ -150,9 +150,11 @@ pm2 save
 Set up PM2 auto-restart on reboot:
 
 ```bash
-# Add to crontab
-PM2_PATH=$(which pm2)
-(crontab -l 2>/dev/null; echo "@reboot $PM2_PATH resurrect &> /dev/null") | crontab -
+# Add to crontab. cron has a minimal PATH and runs /bin/sh, so name node's
+# directory (nvm installs are otherwise not found) and avoid bash-only &>
+PM2_PATH=$(command -v pm2)
+NODE_DIR=$(dirname "$(command -v node)")
+(crontab -l 2>/dev/null; echo "@reboot PATH=$NODE_DIR:/usr/bin:/bin $PM2_PATH resurrect >/dev/null 2>&1") | crontab -
 ```
 
 ### 7. Nginx Configuration (CloudPanel)
