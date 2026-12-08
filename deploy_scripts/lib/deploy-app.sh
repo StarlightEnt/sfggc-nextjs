@@ -438,8 +438,10 @@ manage_pm2() {
   if [ "$CRON_EXISTS" = "0" ]; then
     log_info "Adding PM2 resurrect to crontab..."
     ssh_command "
-      PM2_PATH=\$(which pm2)
-      (crontab -l 2>/dev/null; echo \"@reboot \$PM2_PATH resurrect &> /dev/null\") | crontab -
+      PM2_PATH=\$(command -v pm2)
+      NODE_DIR=\$(dirname \"\$(command -v node)\")
+      # cron has a minimal PATH and runs /bin/sh: name node's directory (nvm) and avoid bash-only &>
+      (crontab -l 2>/dev/null; echo \"@reboot PATH=\$NODE_DIR:/usr/bin:/bin \$PM2_PATH resurrect >/dev/null 2>&1\") | crontab -
     "
     log_success "Auto-restart configured"
   else
